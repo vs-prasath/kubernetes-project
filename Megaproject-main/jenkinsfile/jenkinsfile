@@ -4,9 +4,9 @@ pipeline {
 
     environment {
         AWS_REGION = 'ap-south-1'
-        AWS_ACCOUNT_ID = '732231074792'
-        ECR_REPOSITORY = 'mega_project01'
-        DOCKER_IMAGE = '732231074792.dkr.ecr.ap-south-1.amazonaws.com/mega_project01'
+        AWS_ACCOUNT_ID = '989240370673'
+        ECR_REPOSITORY = 'Kubernetes'
+        DOCKER_IMAGE = '989240370673.dkr.ecr.ap-south-1.amazonaws.com/kubernetes'
         IMAGE_TAG = "${BUILD_NUMBER}"
     }
 
@@ -15,7 +15,7 @@ pipeline {
         stage('Checkout Code') {
             steps {
                 git branch: 'main',
-                    url: 'https://github.com/Dhanushrajan123/Megaproject.git',
+                    url: 'https://github.com/vs-prasath/kubernetes-project.git',
                     credentialsId: 'github-creds'
             }
         }
