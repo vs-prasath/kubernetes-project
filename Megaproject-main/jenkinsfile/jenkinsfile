@@ -49,7 +49,7 @@ pipeline {
         stage('Update GitOps Manifest') {
             steps {
                 withCredentials([gitUsernamePassword(
-                    credentialsId: 'git-creds',
+                    credentialsId: 'GitHub',
                     gitToolName: 'Default'
                 )]) {
                     sh '''
@@ -65,7 +65,7 @@ pipeline {
 
                         if ! git diff --cached --quiet; then
                             git commit -m "Update GoCart image to ${IMAGE_TAG} [skip ci]"
-                            git push origin HEAD:dhanush
+                            git push origin HEAD:prasath
                         fi
                     '''
                 }
