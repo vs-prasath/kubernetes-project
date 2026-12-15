@@ -16,7 +16,7 @@ pipeline {
             steps {
                 git branch: 'main',
                     url: 'https://github.com/vs-prasath/kubernetes-project.git',
-                    credentialsId: 'github-creds'
+                    credentialsId: 'GitHub'
             }
         }
 
