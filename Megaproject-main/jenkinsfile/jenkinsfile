@@ -1,115 +1,4 @@
-post {
-    always {
-        sh 'docker image prune -f'
-        sh 'docker builder prune -f --filter "until=24h"'
-    }
-}
-Use code with caution.
-• Exclude .next/cache from the final Docker image: Notice the error happened on /app/.next/cache/webpack/.... In a production Docker image, you do not need the Webpack build cache. If you are using a multi-stage Dockerfile, either delete .next/cache after building or use Next.js output: 'standalone' in next.config.js to keep your image tiny:dockerfile
-# In your Dockerfile after `npm run build`
-RUN rm -rf .next/cache
-Use code with caution.
-• Check your EBS volume size: If you are running Jenkins on an AWS EC2 instance (common with ECR setups), the default 8GB or 20GB root volume fills up fast with Node/Docker builds. Consider expanding the EBS volume to at least 30GB–50GB.
-If you share your Dockerfile or the output of df -h, I can help you optimize the image size or pinpoint what else is eating up disk space.
-Try without personalization
 
-pipeline {
- agent any
-
- environment {
- AWS_REGION = 'ap-south-1'
- AWS_ACCOUNT_ID = '989240370673'
- ECR_REPOSITORY = 'kubernetes'
- DOCKER_IMAGE = '989240370673.dkr.ecr.ap-south-1.amazonaws.com/kubernetes'
- IMAGE_TAG = "${BUILD_NUMBER}"
- }
-
- stages {
-
- stage('Checkout Code') {
- steps {
- git branch: 'main',
- url: 'https://github.com/vs-prasath/kubernetes-project.git',
- credentialsId: 'GitHub'
- }
- }
-
- stage('Build Docker Image') {
- steps {
- sh '''
- docker build -t ${DOCKER_IMAGE}:${IMAGE_TAG} ./Megaproject-main
- '''
- }
- }
-
- stage('Login to AWS ECR') {
- steps {
- sh '''
- aws ecr get-login-password --region ${AWS_REGION} |
- docker login --username AWS --password-stdin \
- ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com
- '''
- }
- }
-
- stage('Push Image to ECR') {
- steps {
- sh '''
- docker push ${DOCKER_IMAGE}:${IMAGE_TAG}
- '''
- }
- }
-
- stage('Update GitOps Manifest') {
- steps {
- withCredentials([gitUsernamePassword(
- credentialsId: 'GitHub',
- gitToolName: 'Default'
- )]) {
- sh '''
- sed -i "s|image: krushjagdale1/gocart-krushna:.*|image: ${DOCKER_IMAGE}:${IMAGE_TAG}|" k8s-files/deployment.yaml
-
- echo "Updated deployment image:"
- grep "image:" k8s-files/deployment.yaml
-
- git config user.name "Jenkins"
- git config user.email "jenkins@localhost"
-
- git add k8s-files/deployment.yaml
-
- if ! git diff --cached --quiet; then
- git commit -m "Update GoCart image to ${IMAGE_TAG} [skip ci]"
- git push origin HEAD:prasath
- fi
- '''
- }
- }
- }
- }
-
- post {
- success {
- echo 'GoCart image pushed to ECR successfully!'
- }
-
- failure {
- echo 'Pipeline failed. Check console output.'
- }
-
- always {
- sh '''
- docker logout ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com || true
- '''
- }
- }
-}'
-
-Your Jenkinsfile looks well-structured, so you only need to add automatic Docker cleanup commands to keep your build server from running out of disk space, plus a quick fix for a potential Git issue in your manifest stage.
-
-1. Updated Jenkinsfile with Disk Cleanup
-
-First, run docker system prune -af manually via SSH on your Jenkins server to clear the current backlog. Then, update your Jenkinsfile so it cleans up after every build:
-groovy
 pipeline {
     agent any
 
@@ -117,26 +6,52 @@ pipeline {
         AWS_REGION = 'ap-south-1'
         AWS_ACCOUNT_ID = '989240370673'
         ECR_REPOSITORY = 'kubernetes'
-        DOCKER_IMAGE = '989240370673.dkr.ecr.ap-south-1.amazonaws.com/kubernetes'
+        ECR_REGISTRY = "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+        DOCKER_IMAGE = "${ECR_REGISTRY}/${ECR_REPOSITORY}"
         IMAGE_TAG = "${BUILD_NUMBER}"
+
+        // GitOps manifest path relative to repository root
+        MANIFEST_PATH = 'Megaproject-main/k8s-files/deployment.yaml'
     }
 
     stages {
 
         stage('Checkout Code') {
             steps {
+                echo 'Checking out GoCart source code'
+
                 git branch: 'main',
                     url: 'https://github.com/vs-prasath/kubernetes-project.git',
                     credentialsId: 'GitHub'
             }
         }
 
+        stage('Check Disk Space') {
+            steps {
+                sh '''
+                    echo "Disk usage before build:"
+                    df -h
+
+                    echo "Docker disk usage:"
+                    docker system df
+
+                    echo "Cleaning old unused build cache:"
+                    docker builder prune -af --filter "until=24h" || true
+                '''
+            }
+        }
+
         stage('Build Docker Image') {
             steps {
                 sh '''
-                    # Clear old dangling build cache before building
-                    docker builder prune -f --filter "until=1h" || true
-                    docker build -t ${DOCKER_IMAGE}:${IMAGE_TAG} ./Megaproject-main
+                    echo "Building GoCart Docker image..."
+
+                    docker build \
+                        -t ${DOCKER_IMAGE}:${IMAGE_TAG} \
+                        ./Megaproject-main
+
+                    echo "Docker image built successfully:"
+                    docker images ${DOCKER_IMAGE}:${IMAGE_TAG}
                 '''
             }
         }
@@ -144,9 +59,15 @@ pipeline {
         stage('Login to AWS ECR') {
             steps {
                 sh '''
-                    aws ecr get-login-password --region ${AWS_REGION} |
-                    docker login --username AWS --password-stdin \
-                    ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com
+                    echo "Authenticating with AWS ECR..."
+
+                    aws sts get-caller-identity
+
+                    aws ecr get-login-password \
+                        --region ${AWS_REGION} |
+                    docker login \
+                        --username AWS \
+                        --password-stdin ${ECR_REGISTRY}
                 '''
             }
         }
@@ -154,31 +75,72 @@ pipeline {
         stage('Push Image to ECR') {
             steps {
                 sh '''
+                    echo "Pushing GoCart image to ECR..."
+
                     docker push ${DOCKER_IMAGE}:${IMAGE_TAG}
+
+                    echo "Image pushed successfully:"
+                    echo "${DOCKER_IMAGE}:${IMAGE_TAG}"
+                '''
+            }
+        }
+
+        stage('Verify Image in ECR') {
+            steps {
+                sh '''
+                    echo "Verifying image in ECR..."
+
+                    aws ecr describe-images \
+                        --repository-name ${ECR_REPOSITORY} \
+                        --image-ids imageTag=${IMAGE_TAG} \
+                        --region ${AWS_REGION}
                 '''
             }
         }
 
         stage('Update GitOps Manifest') {
             steps {
-                withCredentials([gitUsernamePassword(
-                    credentialsId: 'GitHub',
-                    gitToolName: 'Default'
-                )]) {
+                withCredentials([
+                    gitUsernamePassword(
+                        credentialsId: 'GitHub',
+                        gitToolName: 'Default'
+                    )
+                ]) {
                     sh '''
-                        sed -i "s|image: krushjagdale1/gocart-krushna:.*|image: ${DOCKER_IMAGE}:${IMAGE_TAG}|" k8s-files/deployment.yaml
+                        set -e
 
-                        echo "Updated deployment image:"
-                        grep "image:" k8s-files/deployment.yaml
+                        echo "Checking GitOps manifest..."
+
+                        if [ ! -f "${MANIFEST_PATH}" ]; then
+                            echo "ERROR: Manifest not found: ${MANIFEST_PATH}"
+                            exit 1
+                        fi
+
+                        echo "Current image:"
+                        grep -n 'image:' "${MANIFEST_PATH}"
+
+                        # Update the GoCart container image
+                        sed -i \
+                          "/^[[:space:]]*image:/s|image:.*|image: ${DOCKER_IMAGE}:${IMAGE_TAG}|" \
+                          "${MANIFEST_PATH}"
+
+                        echo "Updated image:"
+                        grep -n 'image:' "${MANIFEST_PATH}"
+
+                        # Ensure the expected image is present
+                        grep -Fq "${DOCKER_IMAGE}:${IMAGE_TAG}" "${MANIFEST_PATH}"
 
                         git config user.name "Jenkins"
                         git config user.email "jenkins@localhost"
 
-                        git add k8s-files/deployment.yaml
+                        git add "${MANIFEST_PATH}"
 
                         if ! git diff --cached --quiet; then
-                            git commit -m "Update GoCart image to ${IMAGE_TAG} [skip ci]"
+                            git commit -m "Update GoCart image to ${IMAGE_TAG}"
+
                             git push origin HEAD:prasath
+                        else
+                            echo "No manifest changes to commit."
                         fi
                     '''
                 }
@@ -188,21 +150,33 @@ pipeline {
 
     post {
         success {
-            echo 'GoCart image pushed to ECR successfully!'
+            echo 'SUCCESS: GoCart image pushed to ECR and GitOps manifest updated.'
         }
 
         failure {
-            echo 'Pipeline failed. Check console output.'
+            echo 'FAILURE: Pipeline failed. Check the Console Output.'
         }
 
         always {
             sh '''
-                docker logout ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com || true
-                # Remove the newly built local image after pushing to ECR
+                echo "Starting Docker cleanup..."
+
+                docker logout ${ECR_REGISTRY} || true
+
+                # Remove the local image after the pipeline
                 docker rmi ${DOCKER_IMAGE}:${IMAGE_TAG} || true
-                # Clean up unused images and builder cache
+
+                # Remove unused Docker images
                 docker image prune -f || true
-                docker builder prune -f || true
+
+                # Remove unused Docker build cache
+                docker builder prune -af || true
+
+                echo "Disk usage after cleanup:"
+                df -h
+
+                echo "Docker disk usage after cleanup:"
+                docker system df
             '''
         }
     }
