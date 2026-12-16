@@ -20,7 +20,7 @@ spec:
     spec:
       containers:
         - name: gocart
-          image: krushjagdale1/gocart-krushna:4
+          image: 989240370673.dkr.ecr.ap-south-1.amazonaws.com/kubernetes:21
           imagePullPolicy: Always
 
           ports:
