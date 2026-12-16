@@ -5,7 +5,7 @@ pipeline {
     environment {
         AWS_REGION = 'ap-south-1'
         AWS_ACCOUNT_ID = '989240370673'
-        ECR_REPOSITORY = 'Kubernetes'
+        ECR_REPOSITORY = 'kubernetes'
         DOCKER_IMAGE = '989240370673.dkr.ecr.ap-south-1.amazonaws.com/kubernetes'
         IMAGE_TAG = "${BUILD_NUMBER}"
     }
@@ -20,14 +20,14 @@ pipeline {
             }
         }
 
-       
-stage('Build Docker Image') {
-    steps {
-        sh '''
-            docker build -t 989240370673.dkr.ecr.ap-south-1.amazonaws.com/kubernetes:5 ./Megaproject-main
-        '''
-    }
-}
+        stage('Build Docker Image') {
+            steps {
+                sh '''
+                    docker build -t ${DOCKER_IMAGE}:${IMAGE_TAG} ./Megaproject-main
+                '''
+            }
+        }
+
         stage('Login to AWS ECR') {
             steps {
                 sh '''
@@ -71,8 +71,7 @@ stage('Build Docker Image') {
                 }
             }
         }
-
-    } // End of stages
+    }
 
     post {
         success {
