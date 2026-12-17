@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: gocart
-          image: 989240370673.dkr.ecr.ap-south-1.amazonaws.com/kubernetes:25
+          image: 989240370673.dkr.ecr.ap-south-1.amazonaws.com/kubernetes:26
           imagePullPolicy: Always
           ports:
             - containerPort: 3000
