@@ -20,7 +20,7 @@ pipeline {
             steps {
                 echo 'Checking out GoCart source code'
 
-                git branch: 'main',
+                git branch: 'prasath',
                     url: 'https://github.com/vs-prasath/kubernetes-project.git',
                     credentialsId: 'GitHub'
             }
