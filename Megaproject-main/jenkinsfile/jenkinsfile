@@ -24,7 +24,7 @@ pipeline {
 
                 git branch: 'prasath',
                     url: 'https://github.com/vs-prasath/kubernetes-project.git',
-                    credentialsId: 'GitHub'
+                    credentialsId: 'github-token'
             }
         }
 
