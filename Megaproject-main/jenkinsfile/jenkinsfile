@@ -5,7 +5,7 @@ pipeline {
     environment {
         AWS_REGION = 'ap-south-1'
         AWS_ACCOUNT_ID = '989240370673'
-        ECR_REPOSITORY = 'kubernetes'
+        ECR_REPOSITORY = 'gocart'
         ECR_REGISTRY = "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
         DOCKER_IMAGE = "${ECR_REGISTRY}/${ECR_REPOSITORY}"
         IMAGE_TAG = "${BUILD_NUMBER}"
@@ -21,7 +21,7 @@ pipeline {
                 echo 'Checking out GoCart source code'
 
                 git branch: 'prasath',
-                    url: 'https://github.com/vs-prasath/kubernetes-project.git',
+                    url: 'https://github.com/vs-prasath/kubernetes-project.git,
                     credentialsId: 'GitHub'
             }
         }
