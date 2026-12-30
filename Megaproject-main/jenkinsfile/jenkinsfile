@@ -5,8 +5,10 @@ pipeline {
     environment {
         AWS_REGION = 'ap-south-1'
         AWS_ACCOUNT_ID = '989240370673'
+
         ECR_REPOSITORY = 'gocart'
         ECR_REGISTRY = "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+
         DOCKER_IMAGE = "${ECR_REGISTRY}/${ECR_REPOSITORY}"
         IMAGE_TAG = "${BUILD_NUMBER}"
 
@@ -21,7 +23,7 @@ pipeline {
                 echo 'Checking out GoCart source code'
 
                 git branch: 'prasath',
-                    url: 'https://github.com/vs-prasath/kubernetes-project.git,
+                    url: 'https://github.com/vs-prasath/kubernetes-project.git',
                     credentialsId: 'GitHub'
             }
         }
@@ -119,7 +121,7 @@ pipeline {
                         echo "Current image:"
                         grep -n 'image:' "${MANIFEST_PATH}"
 
-                        # Update the GoCart container image
+                        # Update GoCart container image
                         sed -i \
                           "/^[[:space:]]*image:/s|image:.*|image: ${DOCKER_IMAGE}:${IMAGE_TAG}|" \
                           "${MANIFEST_PATH}"
@@ -127,14 +129,17 @@ pipeline {
                         echo "Updated image:"
                         grep -n 'image:' "${MANIFEST_PATH}"
 
-                        # Ensure the expected image is present
+                        # Verify updated image
                         grep -Fq "${DOCKER_IMAGE}:${IMAGE_TAG}" "${MANIFEST_PATH}"
 
+                        # Configure Git identity
                         git config user.name "Jenkins"
                         git config user.email "jenkins@localhost"
 
+                        # Stage manifest changes
                         git add "${MANIFEST_PATH}"
 
+                        # Commit and push changes
                         if ! git diff --cached --quiet; then
                             git commit -m "Update GoCart image to ${IMAGE_TAG}"
 
@@ -149,6 +154,7 @@ pipeline {
     }
 
     post {
+
         success {
             echo 'SUCCESS: GoCart image pushed to ECR and GitOps manifest updated.'
         }
@@ -163,7 +169,7 @@ pipeline {
 
                 docker logout ${ECR_REGISTRY} || true
 
-                # Remove the local image after the pipeline
+                # Remove local image
                 docker rmi ${DOCKER_IMAGE}:${IMAGE_TAG} || true
 
                 # Remove unused Docker images
