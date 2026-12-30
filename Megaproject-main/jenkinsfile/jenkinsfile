@@ -24,7 +24,7 @@ pipeline {
 
                 git branch: 'prasath',
                     url: 'https://github.com/vs-prasath/kubernetes-project.git',
-                    credentialsId: 'github-token'
+                    credentialsId: 'prasath'
             }
         }
 
@@ -104,7 +104,7 @@ pipeline {
             steps {
                 withCredentials([
                     gitUsernamePassword(
-                        credentialsId: 'github-token',
+                        credentialsId: 'prasath',
                         gitToolName: 'Default'
                     )
                 ]) {
